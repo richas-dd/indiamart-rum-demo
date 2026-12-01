@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catalogue — Demo WebView</title>
+
+<!-- 1. Datadog Browser RUM SDK. Loaded from Datadog's CDN (sync build, so it is
+        initialised before any page code runs and captures the full page load). -->
+<!-- The path prefix is your site's region: us1 | us3 | us5 | eu1 | ap1 | ap2 -->
+<script src="https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum.js"></script>
+<script src="dd-config.js"></script>
+<script>
+  // 2. Browser SDK init. This is the half of the bridge that lives in the page.
+  //    Without it, WebViewTracking.enable() on the native side has nothing to
+  //    forward and no unified session is produced.
+  window.DD_RUM && window.DD_RUM.init({
+    applicationId:       window.DD_DEMO_CONFIG.applicationId,
+    clientToken:         window.DD_DEMO_CONFIG.clientToken,
+    site:                window.DD_DEMO_CONFIG.site,
+    service:             window.DD_DEMO_CONFIG.service,
+    env:                 window.DD_DEMO_CONFIG.env,
+    version:             window.DD_DEMO_CONFIG.version,
+
+    sessionSampleRate:       100,
+    sessionReplaySampleRate: 100,
+    trackResources:          true,
+    trackLongTasks:          true,
+    trackUserInteractions:   true,
+
+    // Privacy default. mask-user-input masks inputs but leaves static text
+    // readable, which is the useful setting for a demo. 'mask' masks everything.
+    defaultPrivacyLevel: 'mask-user-input',
+
+    // Matters inside a WebView: cookie access can be restricted, and without
+    // this the SDK may fail to establish a session at all.
+    allowFallbackToLocalStorage: true,
+  });
+</script>
+
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 40px;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1c1e21; background: #fff;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #65676b; font-size: 13px; margin-bottom: 20px; }
+  .card {
+    border: 1px solid #dadde1; border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 12px;
+  }
+  .card h2 { font-size: 14px; margin: 0 0 6px; }
+  .card p { margin: 0 0 12px; font-size: 13px; color: #65676b; }
+  button {
+    display: block; width: 100%; padding: 11px 14px; margin-bottom: 8px;
+    font: inherit; font-size: 14px; font-weight: 500;
+    border: 1px solid #c9ccd1; border-radius: 8px;
+    background: #f5f6f7; color: #1c1e21; cursor: pointer;
+  }
+  button:last-child { margin-bottom: 0; }
+  button.danger { background: #fdeaea; border-color: #f3b5b5; color: #8a1f1f; }
+  #log {
+    margin-top: 20px; padding: 12px; border-radius: 8px;
+    background: #f5f6f7; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; white-space: pre-wrap; word-break: break-word;
+    min-height: 48px; color: #333;
+  }
+  .status { font-size: 12px; color: #65676b; margin-top: 16px; }
+  .status b { color: #1c1e21; }
+</style>
+</head>
+<body>
+
+<h1>Product Catalogue</h1>
+<div class="sub">Demo WebView page · instrumented with Datadog Browser RUM</div>
+
+<div class="card">
+  <h2>Normal activity</h2>
+  <p>Generates the resources and Web Vitals that appear in the per-session waterfall.</p>
+  <button onclick="fetchProducts()">Load products (XHR)</button>
+  <button onclick="location.href='product.html'">Navigate to product page</button>
+</div>
+
+<div class="card">
+  <h2>In-page errors — caught by the Browser SDK automatically</h2>
+  <p>These fire inside the page, so the Browser SDK sees them without any help.</p>
+  <button onclick="throwJsError()">Throw unhandled JS error</button>
+  <button onclick="failedRequest()">Failed network request (404)</button>
+</div>
+
+<div class="card">
+  <h2>Failures the Browser SDK cannot see</h2>
+  <p>The renderer dies or the bridge breaks, so no in-page code survives to report it.
+     These are caught on the <em>native</em> side.</p>
+  <button class="danger" onclick="breakBridge()">Break the JS bridge</button>
+  <button class="danger" onclick="killRenderer()">Kill the renderer process</button>
+</div>
+
+<div id="log">Ready.</div>
+
+<div class="status">
+  Session: <b id="sid">—</b>
+</div>
+
+<script>
+  const log = (m) => { document.getElementById('log').textContent = m; };
+
+  // Show the RUM session id so you can prove on screen that the WebView adopted
+  // the MOBILE session id rather than starting its own browser session.
+  window.DD_RUM && window.DD_RUM.onReady(function () {
+    const ctx = window.DD_RUM.getInternalContext();
+    document.getElementById('sid').textContent =
+      (ctx && ctx.session_id) ? ctx.session_id : 'not started';
+  });
+
+  function fetchProducts() {
+    log('Fetching…');
+    fetch('https://dummyjson.com/products?limit=5')
+      .then(r => r.json())
+      .then(d => log('Loaded ' + d.products.length + ' products. Check the resource waterfall.'))
+      .catch(e => {
+        log('Fetch failed: ' + e.message);
+        window.DD_RUM && window.DD_RUM.addError(e, { demo_step: 'fetchProducts' });
+      });
+  }
+
+  function throwJsError() {
+    log('Throwing an unhandled error — Browser SDK captures this as source:source.');
+    setTimeout(function () { null.thisWillThrow(); }, 0);
+  }
+
+  function failedRequest() {
+    log('Requesting a URL that 404s — appears as a failed resource.');
+    fetch('https://dummyjson.com/this-path-does-not-exist').catch(() => {});
+  }
+
+  // ── The two cases IndiaMART asked about ───────────────────────────────────
+
+  // JS bridge failure. The native side exposes AndroidBridge; calling a method
+  // that throws on the native side means the page gets no useful error, and in a
+  // real app the failure is silent. The native handler reports it instead.
+  function breakBridge() {
+    log('Calling AndroidBridge.failDeliberately() — watch for the error in Datadog,\nreported from the native side with this page URL attached.');
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.failDeliberately) {
+        window.AndroidBridge.failDeliberately(window.location.href);
+      } else {
+        log('AndroidBridge not present — you are viewing this page in a normal browser,\nnot inside the instrumented Android WebView.');
+      }
+    } catch (e) {
+      log('Bridge call threw in-page: ' + e.message);
+    }
+  }
+
+  // Renderer kill. chrome://crash crashes the WebView renderer process, which
+  // fires onRenderProcessGone() on the native WebViewClient. Nothing in this
+  // page survives, which is exactly the point.
+  function killRenderer() {
+    log('Killing the renderer. This page will go blank — that is expected.\nThe native onRenderProcessGone handler reports it to Datadog.');
+    setTimeout(function () { location.href = 'chrome://crash'; }, 400);
+  }
+</script>
+</body>
+</html>

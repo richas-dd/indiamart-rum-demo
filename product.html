@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Product Detail — Demo WebView</title>
+
+<!-- The path prefix is your site's region: us1 | us3 | us5 | eu1 | ap1 | ap2 -->
+<script src="https://www.datadoghq-browser-agent.com/us1/v7/datadog-rum.js"></script>
+<script src="dd-config.js"></script>
+<script>
+  // Same init as index.html. A second instrumented page exists so the demo can
+  // show navigation WITHIN the WebView producing distinct RUM views, all still
+  // inside the one parent mobile session.
+  window.DD_RUM && window.DD_RUM.init({
+    applicationId:       window.DD_DEMO_CONFIG.applicationId,
+    clientToken:         window.DD_DEMO_CONFIG.clientToken,
+    site:                window.DD_DEMO_CONFIG.site,
+    service:             window.DD_DEMO_CONFIG.service,
+    env:                 window.DD_DEMO_CONFIG.env,
+    version:             window.DD_DEMO_CONFIG.version,
+    sessionSampleRate:       100,
+    sessionReplaySampleRate: 100,
+    trackResources:          true,
+    trackLongTasks:          true,
+    trackUserInteractions:   true,
+    defaultPrivacyLevel: 'mask-user-input',
+    allowFallbackToLocalStorage: true,
+  });
+</script>
+
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 40px;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1c1e21; background: #fff;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #65676b; font-size: 13px; margin-bottom: 20px; }
+  .card { border: 1px solid #dadde1; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .card h2 { font-size: 14px; margin: 0 0 6px; }
+  .card p { margin: 0 0 12px; font-size: 13px; color: #65676b; }
+  label { display: block; font-size: 13px; margin-bottom: 4px; color: #65676b; }
+  input {
+    width: 100%; padding: 10px 12px; margin-bottom: 12px; font: inherit;
+    border: 1px solid #c9ccd1; border-radius: 8px;
+  }
+  button {
+    display: block; width: 100%; padding: 11px 14px; margin-bottom: 8px;
+    font: inherit; font-size: 14px; font-weight: 500;
+    border: 1px solid #c9ccd1; border-radius: 8px;
+    background: #f5f6f7; color: #1c1e21; cursor: pointer;
+  }
+  button:last-child { margin-bottom: 0; }
+  #log {
+    margin-top: 20px; padding: 12px; border-radius: 8px; background: #f5f6f7;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+    white-space: pre-wrap; min-height: 48px; color: #333;
+  }
+</style>
+</head>
+<body>
+
+<h1>Industrial Bearings — 6204ZZ</h1>
+<div class="sub">Second WebView page · shows in-WebView navigation as a distinct RUM view</div>
+
+<div class="card">
+  <h2>Enquiry form</h2>
+  <p>Type into these fields, then watch the Session Replay. Inputs are masked on
+     device by <code>defaultPrivacyLevel: 'mask-user-input'</code> — the values
+     never leave the handset.</p>
+  <label for="name">Your name</label>
+  <input id="name" type="text" placeholder="Name">
+  <label for="phone">Phone number</label>
+  <input id="phone" type="tel" placeholder="+91">
+  <button onclick="submitEnquiry()">Send enquiry</button>
+</div>
+
+<div class="card">
+  <h2>Custom business event</h2>
+  <p>A named action, so the WebView step appears in the same funnel as native steps.</p>
+  <button onclick="trackEnquiryIntent()">Track "enquiry_started" action</button>
+  <button onclick="location.href='index.html'">Back to catalogue</button>
+</div>
+
+<div id="log">Ready.</div>
+
+<script>
+  const log = (m) => { document.getElementById('log').textContent = m; };
+
+  function submitEnquiry() {
+    log('Submitting… the field values are masked in Session Replay.');
+    fetch('https://dummyjson.com/products/1')
+      .then(() => log('Enquiry sent. Open the replay to confirm the inputs are masked.'))
+      .catch(e => window.DD_RUM && window.DD_RUM.addError(e, { demo_step: 'submitEnquiry' }));
+  }
+
+  function trackEnquiryIntent() {
+    window.DD_RUM && window.DD_RUM.addAction('enquiry_started', {
+      product_sku: '6204ZZ',
+      surface: 'webview',
+    });
+    log('Sent custom action "enquiry_started" with product_sku and surface attributes.');
+  }
+</script>
+</body>
+</html>
