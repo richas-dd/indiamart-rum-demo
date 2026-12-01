@@ -110,11 +110,37 @@
 
   // Show the RUM session id so you can prove on screen that the WebView adopted
   // the MOBILE session id rather than starting its own browser session.
-  window.DD_RUM && window.DD_RUM.onReady(function () {
-    const ctx = window.DD_RUM.getInternalContext();
-    document.getElementById('sid').textContent =
-      (ctx && ctx.session_id) ? ctx.session_id : 'not started';
-  });
+  //
+  // getInternalContext() can return nothing for a moment right after init(),
+  // before the first view exists — so poll briefly rather than reading once.
+  (function reportSession() {
+    const el = document.getElementById('sid');
+
+    if (!window.DD_RUM) {
+      el.textContent = 'SDK not loaded (script blocked?)';
+      return;
+    }
+
+    let tries = 0;
+    const timer = setInterval(function () {
+      tries++;
+      let ctx;
+      try {
+        ctx = window.DD_RUM.getInternalContext();
+      } catch (e) {
+        el.textContent = 'getInternalContext threw: ' + e.message;
+        clearInterval(timer);
+        return;
+      }
+      if (ctx && ctx.session_id) {
+        el.textContent = ctx.session_id;
+        clearInterval(timer);
+      } else if (tries > 25) {           // ~5 seconds
+        el.textContent = 'SDK loaded, but no session started — check the console';
+        clearInterval(timer);
+      }
+    }, 200);
+  })();
 
   function fetchProducts() {
     log('Fetching…');
