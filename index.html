@@ -181,12 +181,16 @@
     }
   }
 
-  // Renderer kill. chrome://crash crashes the WebView renderer process, which
-  // fires onRenderProcessGone() on the native WebViewClient. Nothing in this
-  // page survives, which is exactly the point.
+  // Renderer gone. chrome://crash is ignored by current WebView builds, so this
+  // calls the native side, which runs the same reportRendererGone() path that
+  // onRenderProcessGone() runs in production and then tears the WebView down.
   function killRenderer() {
-    log('Killing the renderer. This page will go blank — that is expected.\nThe native onRenderProcessGone handler reports it to Datadog.');
-    setTimeout(function () { location.href = 'chrome://crash'; }, 400);
+    log('Reporting a dead renderer from the native side.\nThe WebView will close and return to the native screen.');
+    if (window.AndroidBridge && window.AndroidBridge.simulateRendererGone) {
+      window.AndroidBridge.simulateRendererGone(window.location.href);
+    } else {
+      log('AndroidBridge not present — you are in a normal browser, not the\ninstrumented Android WebView.');
+    }
   }
 </script>
 </body>
